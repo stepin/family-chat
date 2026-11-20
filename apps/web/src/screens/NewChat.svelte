@@ -14,7 +14,8 @@
   const names = $derived(displayNames(app.members.filter((m) => !m.isMe), t.common.unknownName));
   const others = $derived(
     app.members
-      .filter((m) => !m.isMe && !m.removed && !m.revoked)
+      // A webhook is not somebody to write to: it belongs to the group it was made for.
+      .filter((m) => !m.isMe && !m.removed && !m.revoked && m.assistant !== 'hook')
       .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'ru')),
   );
 

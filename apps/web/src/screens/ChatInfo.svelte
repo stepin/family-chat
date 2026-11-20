@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { GroupMemberView, GroupView, IdentityLinkView } from '@family-chat/core';
   import Avatar from '../components/Avatar.svelte';
+  import GroupWebhooks from '../components/GroupWebhooks.svelte';
   import MemberChecklist from '../components/MemberChecklist.svelte';
   import Page from '../components/Page.svelte';
   import { app } from '../lib/app.svelte.ts';
@@ -24,10 +25,13 @@
   const inGroup = $derived(new Set(group?.members.map((m) => m.userId) ?? []));
   const addable = $derived(
     app.members
-      .filter((m) => !m.isMe && !m.removed && !m.revoked && !inGroup.has(m.userId))
+      // A webhook belongs to the one group it was made for.
+      .filter((m) => !m.isMe && !m.removed && !m.revoked && m.assistant !== 'hook' && !inGroup.has(m.userId))
       .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'ru')),
   );
-  const others = $derived(group?.members.filter((m) => !m.isMe && !m.removed && !m.revoked) ?? []);
+  const isHook = (userId: string): boolean => memberById.get(userId)?.assistant === 'hook';
+  // Who can own the group: people (and assistants), never a webhook.
+  const others = $derived(group?.members.filter((m) => !m.isMe && !m.removed && !m.revoked && !isHook(m.userId)) ?? []);
 
   let renaming = $state(false);
   let newName = $state('');
@@ -82,6 +86,7 @@
     return [
       m.isMe ? t.group.you : null,
       m.isOwner ? t.group.owner : null,
+      isHook(m.userId) ? t.webhooks.mark : null,
       m.revoked ? t.group.revoked(app.genderOf(m.userId)) : m.removed ? t.group.removed(app.genderOf(m.userId)) : null,
       m.keyMismatch ? t.group.keyMismatch : null,
     ]
@@ -234,7 +239,7 @@
             {/if}
             {#if canManage && !m.isMe}
               <span class="actions">
-                {#if !m.removed && !m.revoked}
+                {#if !m.removed && !m.revoked && !isHook(m.userId)}
                   <button class="btn secondary small" type="button" onclick={(e) => open({ kind: 'owner', member: m }, e)}>{t.group.makeOwner}</button>
                 {/if}
                 <button class="btn secondary small" type="button" onclick={(e) => open({ kind: 'remove', member: m }, e)}>{t.group.remove}</button>
@@ -244,6 +249,10 @@
         {/each}
       </ul>
     </section>
+
+    {#if group.member}
+      <GroupWebhooks {accountId} {chatId} canManage={!!canManage} admin={!!account?.admin} memberCount={group.members.length} />
+    {/if}
 
     {#if group.member}
       <section class="section">

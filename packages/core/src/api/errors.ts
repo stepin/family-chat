@@ -18,6 +18,7 @@ export type ServerErrorCode =
   // MCP connections (docs/API.md, /v1/mcp).
   | 'not_allowed'
   | 'mcp_disabled'
+  | 'webhooks_disabled'
   | 'seed_mismatch'
   | 'too_many'
   | 'peer_removed'
@@ -87,6 +88,7 @@ const SERVER_CODES: ReadonlySet<string> = new Set<ServerErrorCode>([
   'not_admin',
   'not_allowed',
   'mcp_disabled',
+  'webhooks_disabled',
   'seed_mismatch',
   'too_many',
   'peer_removed',

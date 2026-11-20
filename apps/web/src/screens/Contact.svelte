@@ -113,7 +113,11 @@
 
     {#if member.assistant && !member.isMe && !member.revoked}
       <p class="notice" role="note" data-testid="assistant-note">
-        {member.assistant === 'helper' ? t.assistants.memberHelper : t.assistants.memberMe(member.gender)}
+        {member.assistant === 'hook'
+          ? t.webhooks.member
+          : member.assistant === 'helper'
+            ? t.assistants.memberHelper
+            : t.assistants.memberMe(member.gender)}
       </p>
     {/if}
     {#if member.keyChanged && !member.revoked}

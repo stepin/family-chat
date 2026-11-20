@@ -25,7 +25,8 @@
     for (const x of app.transfers) if (x.direction === 'up' && x.status === 'failed') m.add(`${x.accountId}/${x.chatId}`);
     return m;
   });
-  const others = $derived(app.members.filter((m) => !m.isMe && !m.removed && !m.revoked));
+  // People to start a chat with (a webhook is not one: it belongs to its group).
+  const others = $derived(app.members.filter((m) => !m.isMe && !m.removed && !m.revoked && m.assistant !== 'hook'));
   const memberById = $derived(new Map(app.members.map((m) => [m.userId, m])));
   const me = $derived(app.members.find((m) => m.isMe));
   const names = $derived(displayNames(app.members.filter((m) => !m.isMe), t.common.unknownName));

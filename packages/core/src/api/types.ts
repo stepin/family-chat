@@ -29,6 +29,8 @@ export interface Hello {
   readonly telegramStickers: boolean;
   /** AI assistants can be connected over MCP (false from older servers and when switched off). */
   readonly mcp: boolean;
+  /** Webhooks can be created for groups (false from older servers and when switched off). */
+  readonly webhooks: boolean;
   /** Limits (docs/API.md 1.7). */
   readonly maxPartBytes: number;
   readonly maxBlobBytes: number;
@@ -69,11 +71,12 @@ export interface UserEntry {
   /** Revocation envelope, exactly as its owner sent it; null or absent when not revoked. */
   readonly revoked?: SignedEnvelope | null;
   /**
-   * The server holds this identity's keys for an AI assistant (docs/MCP.md):
-   * `helper` is an assistant with an identity of its own, `me` a member who
-   * connected one to theirs. Null when neither (and from older servers).
+   * The server holds this identity's keys (docs/MCP.md, docs/WEBHOOKS.md):
+   * `helper` is an AI assistant with an identity of its own, `me` a member
+   * who connected one to theirs, `hook` the identity of a webhook. Null when
+   * none of these (and from older servers).
    */
-  readonly assistant?: McpMode | null;
+  readonly assistant?: ServerHeldKind | null;
 }
 
 export interface MeEntry extends UserEntry {
@@ -213,6 +216,9 @@ export const MCP_LEVELS: readonly McpLevel[] = ['read', 'write', 'files', 'admin
 /** `helper`: an identity of its own, kept by the server. `me`: a member's own identity. */
 export type McpMode = 'helper' | 'me';
 
+/** Why the server holds an identity's keys: an MCP connection, or a webhook (`hook`). */
+export type ServerHeldKind = McpMode | 'hook';
+
 /** An MCP connection as `GET /v1/mcp` lists it. The token is never part of it. */
 export interface McpConnection {
   readonly id: string;
@@ -233,6 +239,36 @@ export interface McpConnection {
 export interface NewMcpConnection {
   readonly connection: McpConnection;
   readonly token: string;
+}
+
+/**
+ * A webhook of a group (docs/WEBHOOKS.md): a member of the family whose key
+ * the server holds; what a program sends to the webhook's address becomes
+ * its message in the group. The address is never part of this.
+ */
+export interface Webhook {
+  readonly id: string;
+  /** The name its messages are signed with. */
+  readonly name: string;
+  /** The group it writes into. */
+  readonly chatId: string;
+  /** The webhook's identity: a member of the family and, once added, of the group. */
+  readonly userId: string;
+  readonly createdBy: string;
+  readonly createdAt: number;
+  /** I may give it a new address or delete it (I own its group, or I created it). */
+  readonly mine: boolean;
+  /** Its identity is still in the family. */
+  readonly active: boolean;
+  /** Its identity is a member of the group: it can write. */
+  readonly inGroup: boolean;
+}
+
+/** A new webhook, or a new address of one: `url` is in this answer and nowhere else. */
+export interface NewWebhook {
+  readonly hook: Webhook;
+  /** The address a program posts to. It is the secret: whoever knows it writes into the group. */
+  readonly url: string;
 }
 
 export interface NewInvite {

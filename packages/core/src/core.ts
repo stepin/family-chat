@@ -36,11 +36,13 @@ import type {
   McpLevel,
   NewInvite,
   NewMcpConnection,
+  NewWebhook,
   PushSubscriptionInput,
   ServerStats,
   CheckLastPush,
   CheckPushResult,
   CheckWaitResult,
+  Webhook,
 } from './api/types.ts';
 import { commitEvents, decodeEvents, deleteLocally } from './apply.ts';
 import { exportArchive, importArchive, toReadableStream, type ArchiveSource, type ExportOptions, type ImportResult } from './archive.ts';
@@ -179,8 +181,11 @@ export interface Member {
   readonly avatar: AvatarRef | null;
   /** Gender from the verified profile; `m` when the profile has none or is unknown. */
   readonly gender: Gender;
-  /** The server holds this identity's keys for an AI assistant: `helper` (its own identity) or `me` (a member's). */
-  readonly assistant: 'helper' | 'me' | null;
+  /**
+   * The server holds this identity's keys: an AI assistant (`helper`, its own
+   * identity, or `me`, a member's) or a webhook of a group (`hook`).
+   */
+  readonly assistant: 'helper' | 'me' | 'hook' | null;
 }
 
 export type { MessageStatus, MessageView } from './views.ts';
@@ -259,6 +264,11 @@ function live<T>(initial: T, query: () => Promise<T>, onError: (e: unknown) => v
     const sub = liveQuery(query).subscribe({ next: set, error: onError });
     return () => sub.unsubscribe();
   });
+}
+
+/** The address of a webhook: the family's address, `/hooks/` and the webhook's token. */
+function webhookUrl(serverUrl: string, token: string): string {
+  return `${serverUrl.replace(/\/+$/, '')}/hooks/${token}`;
 }
 
 function accountView(a: AccountRow): AccountView {
@@ -1251,6 +1261,62 @@ export class FamilyChatCore {
       await rt.directory.refresh().catch(() => undefined);
     },
   };
+
+  // ---- webhooks of groups ----
+
+  /**
+   * Webhooks (docs/WEBHOOKS.md): a program posts a text to an address and it
+   * appears in one group. A webhook is a member of the family with a key the
+   * server holds, so the server can read the group it is added to. The owner
+   * of the group creates it; the address is returned once and stored nowhere
+   * on the device.
+   */
+  readonly webhooks = {
+    list: async (accountId: string, chatId: string): Promise<Webhook[]> => {
+      const rt = await this.#runtime(accountId);
+      return rt.session.call((t) => rt.session.transport.hooksList(t, chatId));
+    },
+    /**
+     * Creates a webhook for a group this account owns and adds its identity
+     * to the group without the earlier messages. When adding fails, the
+     * webhook is deleted again: nothing half-made is left behind.
+     */
+    create: async (accountId: string, chatId: string, name: string): Promise<NewWebhook> => {
+      const rt = await this.#runtime(accountId);
+      const made = await rt.session.call((t) => rt.session.transport.hookCreate(t, { chat: chatId, name }));
+      try {
+        await this.#addWebhook(rt, chatId, made.hook.userId);
+      } catch (e) {
+        await rt.session.call((t) => rt.session.transport.hookDelete(t, made.hook.id)).catch(() => undefined);
+        await rt.directory.refresh().catch(() => undefined);
+        throw e;
+      }
+      return { hook: { ...made.hook, inGroup: true }, url: webhookUrl(rt.session.serverUrl, made.token) };
+    },
+    /** Adds the identity of an existing webhook to its group again (the owner removed it, or adding was cut short). */
+    addToGroup: async (accountId: string, hook: Webhook): Promise<void> => {
+      await this.#addWebhook(await this.#runtime(accountId), hook.chatId, hook.userId);
+    },
+    /** A new address; the old one stops working at once. */
+    newUrl: async (accountId: string, id: string): Promise<string> => {
+      const rt = await this.#runtime(accountId);
+      const token = await rt.session.call((t) => rt.session.transport.hookNewToken(t, id));
+      return webhookUrl(rt.session.serverUrl, token);
+    },
+    /** Deletes a webhook: its address stops working and its identity leaves the family and the group. */
+    remove: async (accountId: string, id: string): Promise<void> => {
+      const rt = await this.#runtime(accountId);
+      await rt.session.call((t) => rt.session.transport.hookDelete(t, id));
+      await rt.directory.refresh().catch(() => undefined);
+    },
+  };
+
+  async #addWebhook(rt: AccountRuntime, chatId: string, userId: string): Promise<void> {
+    // The new member's keys come with the family list.
+    await rt.directory.refresh();
+    // Without the earlier messages: the server holds this key and has no need for what was said before.
+    await rt.groups.change({ type: 'add', userIds: [userId], history: false }, chatId);
+  }
 
   // ---- server check ----
 

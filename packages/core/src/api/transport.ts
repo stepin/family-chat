@@ -35,6 +35,7 @@ import type {
   McpLevel,
   McpMode,
   NewMcpConnection,
+  Webhook,
   JoinRequest,
   MeEntry,
   NewInvite,
@@ -147,6 +148,7 @@ export class Transport {
       ...(typeof o.rootSetUp === 'boolean' ? { rootSetUp: o.rootSetUp } : {}),
       telegramStickers: o.telegramStickers === true,
       mcp: o.mcp === true,
+      webhooks: o.webhooks === true,
       maxPartBytes: num(o, 'maxPartBytes'),
       maxBlobBytes: num(o, 'maxBlobBytes'),
       maxAvatarBytes: num(o, 'maxAvatarBytes'),
@@ -587,6 +589,36 @@ export class Transport {
     await this.#json({ method: 'DELETE', path: `/v1/mcp/${encodeURIComponent(id)}`, template: '/v1/mcp/{id}', token, signal });
   }
 
+  // ---- webhooks of groups ----
+
+  /** Webhooks of one group (its members see them). */
+  async hooksList(token: string, chatId: string, signal?: AbortSignal): Promise<Webhook[]> {
+    const o = obj(
+      await this.#json({ method: 'GET', path: `/v1/hooks?chat=${encodeURIComponent(chatId)}`, template: '/v1/hooks', token, signal }),
+      'webhooks',
+    );
+    return arr(o, 'hooks').map(webhook);
+  }
+
+  /** A webhook for a group I own. `token` is the last part of its address, given once. */
+  async hookCreate(token: string, req: { chat: string; name: string }, signal?: AbortSignal): Promise<{ hook: Webhook; token: string }> {
+    const o = obj(await this.#json({ method: 'POST', path: '/v1/hooks', template: '/v1/hooks', token, json: req, signal }), 'webhook');
+    return { hook: webhook(o.hook), token: str(o, 'token') };
+  }
+
+  /** A new address; the old one stops working at once. */
+  async hookNewToken(token: string, id: string, signal?: AbortSignal): Promise<string> {
+    const o = obj(
+      await this.#json({ method: 'POST', path: `/v1/hooks/${encodeURIComponent(id)}/token`, template: '/v1/hooks/{id}/token', token, signal }),
+      'webhook token',
+    );
+    return str(o, 'token');
+  }
+
+  async hookDelete(token: string, id: string, signal?: AbortSignal): Promise<void> {
+    await this.#json({ method: 'DELETE', path: `/v1/hooks/${encodeURIComponent(id)}`, template: '/v1/hooks/{id}', token, signal });
+  }
+
   // ---- administration ----
 
   async createInvite(token: string, signal?: AbortSignal): Promise<NewInvite> {
@@ -933,6 +965,21 @@ function unexpected(what: string): ApiError {
   return new ApiError(200, 'unexpected_response', what);
 }
 
+function webhook(v: unknown): Webhook {
+  const x = obj(v, 'webhook');
+  return {
+    id: str(x, 'id'),
+    name: str(x, 'name'),
+    chatId: str(x, 'chat'),
+    userId: str(x, 'userId'),
+    createdBy: str(x, 'createdBy'),
+    createdAt: num(x, 'createdAt'),
+    mine: bool(x, 'mine'),
+    active: bool(x, 'active'),
+    inGroup: bool(x, 'inGroup'),
+  };
+}
+
 const MCP_LEVEL_NAMES: readonly string[] = ['read', 'write', 'files', 'admin', 'destructive'];
 
 function mcpConnection(v: unknown): McpConnection {
@@ -1015,7 +1062,7 @@ function userEntry(v: unknown): UserEntry {
     admin: bool(o, 'admin'),
     removed: bool(o, 'removed'),
     revoked: o.revoked === null || o.revoked === undefined ? null : envelope(o.revoked, 'revoked'),
-    assistant: o.mcp === 'helper' || o.mcp === 'me' ? o.mcp : null,
+    assistant: o.mcp === 'helper' || o.mcp === 'me' || o.mcp === 'hook' ? o.mcp : null,
   };
 }
 
