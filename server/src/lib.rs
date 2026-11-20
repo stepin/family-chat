@@ -18,6 +18,7 @@ pub mod families;
 pub mod groups;
 pub mod headers;
 pub mod healthcheck;
+pub mod hooks;
 pub mod ids;
 pub mod mcp;
 pub mod notice;
@@ -76,6 +77,9 @@ pub struct Cli {
     /// The MCP endpoint.
     #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
     pub mcp: Option<bool>,
+    /// Incoming webhooks.
+    #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
+    pub webhooks: Option<bool>,
     /// X-Forwarded-For for rate limiting.
     #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
     pub trust_forwarded_for: Option<bool>,
@@ -150,6 +154,7 @@ pub const ENV_VARS: &[(&str, &str)] = &[
     ("max_file_mb", "FCD_MAX_FILE_MB"),
     ("push", "FCD_PUSH"),
     ("mcp", "FCD_MCP"),
+    ("webhooks", "FCD_WEBHOOKS"),
     ("trust_forwarded_for", "FCD_TRUST_FORWARDED_FOR"),
     ("push_subject", "FCD_PUSH_SUBJECT"),
     ("min_free_mb", "FCD_MIN_FREE_MB"),
@@ -235,6 +240,11 @@ impl Cli {
             && let Some((n, v)) = var("mcp")
         {
             self.mcp = Some(parse_bool(&v).map_err(|why| bad(n, &v, &why))?);
+        }
+        if self.webhooks.is_none()
+            && let Some((n, v)) = var("webhooks")
+        {
+            self.webhooks = Some(parse_bool(&v).map_err(|why| bad(n, &v, &why))?);
         }
         if self.trust_forwarded_for.is_none()
             && let Some((n, v)) = var("trust_forwarded_for")
@@ -401,6 +411,11 @@ Logging: RUST_LOG=debug for more detail, NO_COLOR=1 for plain output.",
             "mcp",
             "MCP: подключение ИИ-помощников по адресу /mcp; ключи подключённых личностей хранятся на сервере; false: адреса нет [по умолчанию: true].",
             "MCP: AI assistants connect at /mcp; the server keeps the keys of the connected identities; false: no endpoint [default: true].",
+        ),
+        (
+            "webhooks",
+            "Вебхуки: программы пишут в группу запросом на адрес /hooks/…; ключи вебхуков хранятся на сервере; false: адреса не работают [по умолчанию: true].",
+            "Webhooks: programs write into a group with a request to /hooks/…; the server keeps the keys of the webhooks; false: the addresses do not work [default: true].",
         ),
         (
             "trust_forwarded_for",
@@ -732,6 +747,7 @@ impl Cli {
             max_file_mb: self.max_file_mb,
             push: self.push,
             mcp: self.mcp,
+            webhooks: self.webhooks,
             push_subject: self.push_subject.clone(),
             min_free_mb: self.min_free_mb,
             trust_forwarded_for: self.trust_forwarded_for,

@@ -1,6 +1,8 @@
 //! Managing MCP connections from the app (`/v1/mcp`, docs/API.md): a family
 //! administrator creates helpers, any member connects their own identity.
 //! Tokens are shown once; access levels change only here, never through MCP.
+//! Webhooks (`Mode::Hook`) live in the same store but are managed at
+//! `/v1/hooks` (`crate::hooks`): nothing here lists or changes them.
 
 use std::sync::Arc;
 
@@ -41,6 +43,7 @@ fn may_manage(conn: &Conn, c: &Caller) -> bool {
     match conn.file.mode {
         Mode::Helper => c.admin,
         Mode::Me => conn.file.user_id == c.user,
+        Mode::Hook => false,
     }
 }
 
@@ -71,10 +74,11 @@ fn conn_json(st: &AppState, conn: &Conn, c: &Caller) -> Value {
 fn find(st: &AppState, id: &str) -> Result<Arc<Conn>, ApiError> {
     st.mcp
         .get(id)
+        .filter(|c| c.file.mode != Mode::Hook)
         .ok_or_else(|| ApiError::not_found("not_found", "no such MCP connection"))
 }
 
-fn label(name: &str) -> Result<String, ApiError> {
+pub(crate) fn label(name: &str) -> Result<String, ApiError> {
     let name = crate::client::json::js_trim(name);
     match name_problem(name, MAX_NAME_CHARS) {
         Some(p) => Err(ApiError::bad_request(p)),
@@ -89,7 +93,7 @@ pub async fn list(State(st): State<Arc<AppState>>, Auth(c): Auth) -> Result<Resp
         .mcp
         .list()
         .iter()
-        .filter(|conn| c.admin || may_manage(conn, &c))
+        .filter(|conn| conn.file.mode != Mode::Hook && (c.admin || may_manage(conn, &c)))
         .map(|conn| conn_json(&st, conn, &c))
         .collect();
     Ok(Json(json!({ "connections": list })).into_response())
@@ -153,6 +157,7 @@ pub async fn create(
             }
             (seed, keys)
         }
+        Mode::Hook => return Err(ApiError::bad_request("a webhook is created with POST /v1/hooks")),
     };
     let dev = DevId(random_bytes::<10>());
     let (token, token_hash) = conn::new_token();
@@ -167,6 +172,7 @@ pub async fn create(
         levels: Level::DEFAULT.to_vec(),
         created_by: c.user,
         created_at: now,
+        chat: None,
         seq: Default::default(),
         hidden: Default::default(),
     };
@@ -201,10 +207,10 @@ pub async fn create(
         .into_response())
 }
 
-/// A new member with its own identity, invited by the administrator who asked for it.
-async fn register_helper(
+/// A new member with its own identity, invited by the member who asked for it.
+pub(crate) async fn register_helper(
     st: &AppState,
-    admin: &Caller,
+    by: &Caller,
     keys: &IdentityKeys,
     name: &str,
     gender: Option<&str>,
@@ -226,7 +232,7 @@ async fn register_helper(
     let identity = envelope::verify_identity(&identity_env).map_err(|e| env_error(e, "identity"))?;
     let profile = envelope::verify_profile(&profile_env, &identity.user_id, &identity.key)
         .map_err(|e| env_error(e, "profile"))?;
-    let by = admin.user;
+    let by = by.user;
     st.store
         .write(move |w| {
             let (_, code) = w.create_invite(&by, now)?;

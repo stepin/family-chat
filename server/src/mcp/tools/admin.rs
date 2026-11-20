@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::{Args, Ctx, ToolError, ToolResult, iso};
 use crate::datadir::now_ms;
 use crate::ids::UserId;
-use crate::mcp::conn::Level;
+use crate::mcp::conn::{Level, Mode};
 use crate::store::ChatKind;
 
 fn require_admin(ctx: &Ctx) -> Result<(), ToolError> {
@@ -143,7 +143,8 @@ pub async fn server_stats(ctx: &Ctx) -> ToolResult {
             "freeDiskBytes": space.map(|x| x.0),
             "totalDiskBytes": space.map(|x| x.1),
             "pushNotifications": s.push,
-            "aiConnections": ctx.st.mcp.len(),
+            "aiConnections": ctx.st.mcp.list().iter().filter(|c| c.file.mode != Mode::Hook).count(),
+            "webhooks": ctx.st.mcp.list().iter().filter(|c| c.file.mode == Mode::Hook).count(),
         })
     }))
 }

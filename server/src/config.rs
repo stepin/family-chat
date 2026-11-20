@@ -66,6 +66,7 @@ pub struct Overrides {
     pub max_file_mb: Option<u64>,
     pub push: Option<bool>,
     pub mcp: Option<bool>,
+    pub webhooks: Option<bool>,
     pub push_subject: Option<String>,
     pub min_free_mb: Option<u64>,
     pub trust_forwarded_for: Option<bool>,
@@ -92,6 +93,7 @@ impl Overrides {
             max_file_mb: self.max_file_mb.or(lower.max_file_mb),
             push: self.push.or(lower.push),
             mcp: self.mcp.or(lower.mcp),
+            webhooks: self.webhooks.or(lower.webhooks),
             push_subject: self.push_subject.or(lower.push_subject),
             min_free_mb: self.min_free_mb.or(lower.min_free_mb),
             trust_forwarded_for: self.trust_forwarded_for.or(lower.trust_forwarded_for),
@@ -123,6 +125,9 @@ pub struct Settings {
     /// The MCP endpoint (`/mcp`) and its connections. With MCP the server holds
     /// the keys of the identities connected to it (docs/SECURITY-MODEL.md).
     pub mcp: bool,
+    /// Incoming webhooks (`/hooks/<token>`, `crate::hooks`). The server holds
+    /// the key of each webhook's identity, as it does for MCP connections.
+    pub webhooks: bool,
     pub push_subject: String,
     pub min_free_mb: u64,
     /// Take the client address for rate limiting from `X-Forwarded-For`
@@ -294,6 +299,7 @@ impl Settings {
             max_file_mb,
             push: o.push.unwrap_or(true),
             mcp: o.mcp.unwrap_or(true),
+            webhooks: o.webhooks.unwrap_or(true),
             push_subject,
             min_free_mb: o.min_free_mb.unwrap_or(DEFAULT_MIN_FREE_MB),
             trust_forwarded_for: o.trust_forwarded_for.unwrap_or(false),
@@ -351,6 +357,7 @@ pub fn config_template(s: &Settings) -> String {
         s.trust_forwarded_for,
     );
     let mcp = s.mcp;
+    let webhooks = s.webhooks;
     tr!(
         r#"# Настройки fcd. Флаги командной строки важнее значений из этого файла.
 # После правки перезапустите сервер.
@@ -379,6 +386,10 @@ push = {push}
 # MCP: подключение ИИ-помощников по адресу /mcp. Ключи подключённых
 # личностей хранятся на сервере. false: адреса нет, подключения не работают.
 mcp = {mcp}
+
+# Вебхуки: программы пишут в группу запросом на адрес /hooks/… Ключи
+# вебхуков хранятся на сервере. false: адреса не работают.
+webhooks = {webhooks}
 
 # Если свободного места на диске меньше этого, МБ, сервер не принимает новые сообщения.
 min_free_mb = {min_free}
@@ -424,6 +435,10 @@ push = {push}
 # MCP: AI assistants connect at /mcp. The server keeps the keys of the
 # connected identities. false: no endpoint, connections do not work.
 mcp = {mcp}
+
+# Webhooks: programs write into a group with a request to /hooks/… The server
+# keeps the keys of the webhooks. false: the addresses do not work.
+webhooks = {webhooks}
 
 # Below this much free disk space, MB, the server refuses new messages.
 min_free_mb = {min_free}

@@ -22,6 +22,7 @@ use crate::datadir::{DataDir, now_ms};
 pub use crate::error::ApiError;
 use crate::groups;
 use crate::headers;
+use crate::hooks;
 use crate::mcp::{self, McpStore};
 use crate::packs::{self, PackStore};
 use crate::ratelimit::RateLimiter;
@@ -86,6 +87,8 @@ pub struct AppState {
     pub mcp_views: mcp::view::Views,
     /// One-time links for files (memory only).
     pub mcp_links: mcp::files::Links,
+    /// How often each webhook wrote lately (memory only).
+    pub hook_rate: crate::hooks::Rate,
 }
 
 impl AppState {
@@ -133,6 +136,7 @@ impl AppState {
             mcp,
             mcp_views: Default::default(),
             mcp_links: Default::default(),
+            hook_rate: Default::default(),
         }))
     }
 
@@ -224,6 +228,16 @@ pub fn router(state: Arc<AppState>) -> Router {
                 .delete(mcp::http::not_allowed),
         )
         .route("/mcp/files/{code}", put(mcp::files::put).get(mcp::files::get))
+        .route("/v1/hooks", get(hooks::list).post(hooks::create))
+        .route("/v1/hooks/{id}", delete(hooks::remove))
+        .route("/v1/hooks/{id}/token", post(hooks::rotate))
+        .route(
+            "/hooks/{token}",
+            post(hooks::incoming)
+                .get(hooks::not_allowed)
+                .put(hooks::not_allowed)
+                .delete(hooks::not_allowed),
+        )
         .route("/v1/check/wait", get(check::wait))
         .route("/v1/check/push", get(check::last_push).post(check::push))
         .method_not_allowed_fallback(method_not_allowed)
@@ -330,6 +344,7 @@ async fn hello(State(st): State<Arc<AppState>>) -> Response {
         "offerSetup": true,
         "telegramStickers": st.telegram.is_some(),
         "mcp": s.mcp,
+        "webhooks": s.webhooks,
     });
     if st.family_id.is_none() {
         body["rootSetUp"] = json!(st.store.read(|m| m.server.is_set_up()));

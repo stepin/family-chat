@@ -16,6 +16,8 @@ use crate::webpush::random_bytes;
 pub const DIR: &str = "mcp";
 /// Tokens of MCP connections start with this, so they are told from device tokens at a glance.
 pub const TOKEN_PREFIX: &str = "fcm_";
+/// Webhook tokens (the secret part of a webhook address) start with this: never taken for an MCP token.
+pub const HOOK_TOKEN_PREFIX: &str = "fch_";
 /// Connections of one family.
 pub const MAX_CONNECTIONS: usize = 50;
 
@@ -57,6 +59,10 @@ pub enum Mode {
     Helper,
     /// A member's own identity, connected by that member.
     Me,
+    /// An identity of its own that belongs to a webhook (`crate::hooks`): it
+    /// writes what arrives at the webhook's address into one group and has
+    /// no MCP access.
+    Hook,
 }
 
 /// A connection as it is stored. Holds the identity seed.
@@ -76,6 +82,9 @@ pub struct ConnFile {
     pub levels: Vec<Level>,
     pub created_by: UserId,
     pub created_at: u64,
+    /// A webhook: the group it writes into.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat: Option<ChatId>,
     /// Next `seq` of this device per chat (events number themselves per device and chat).
     #[serde(default)]
     pub seq: BTreeMap<String, u64>,
@@ -131,7 +140,16 @@ pub fn new_id() -> String {
 
 /// A new bearer token and the hash stored for it.
 pub fn new_token() -> (String, String) {
-    let token = format!("{TOKEN_PREFIX}{}", b64_encode(&random_bytes::<32>()));
+    token_with(TOKEN_PREFIX)
+}
+
+/// A new webhook token (the last part of the webhook's address) and the hash stored for it.
+pub fn new_hook_token() -> (String, String) {
+    token_with(HOOK_TOKEN_PREFIX)
+}
+
+fn token_with(prefix: &str) -> (String, String) {
+    let token = format!("{prefix}{}", b64_encode(&random_bytes::<32>()));
     let hash = hex(&token_hash(&token));
     (token, hash)
 }
@@ -191,11 +209,23 @@ impl McpStore {
         self.inner.write().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// The connection a bearer token belongs to.
+    /// The connection a bearer token belongs to. A webhook's token opens nothing here.
     pub fn by_token(&self, token: &str) -> Option<Arc<Conn>> {
         if !token.starts_with(TOKEN_PREFIX) {
             return None;
         }
+        self.by_hash(token).filter(|c| c.file.mode != Mode::Hook)
+    }
+
+    /// The webhook a token from a webhook address belongs to.
+    pub fn by_hook_token(&self, token: &str) -> Option<Arc<Conn>> {
+        if !token.starts_with(HOOK_TOKEN_PREFIX) {
+            return None;
+        }
+        self.by_hash(token).filter(|c| c.file.mode == Mode::Hook)
+    }
+
+    fn by_hash(&self, token: &str) -> Option<Arc<Conn>> {
         let inner = self.read();
         let id = inner.by_token.get(&token_hash(token))?;
         inner.conns.get(id).cloned()
@@ -238,10 +268,12 @@ impl McpStore {
         };
         let mut file = old.file.clone();
         change(&mut file);
-        // The identity of a connection never changes.
+        // The identity of a connection never changes, nor what kind it is.
         file.id = old.file.id.clone();
         file.user_id = old.file.user_id;
         file.seed = old.file.seed.clone();
+        file.mode = old.file.mode;
+        file.chat = old.file.chat;
         self.write(&file)?;
         let conn = Arc::new(Conn {
             file,

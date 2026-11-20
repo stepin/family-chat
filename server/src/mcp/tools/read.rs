@@ -201,6 +201,7 @@ pub async fn whoami(ctx: &Ctx) -> ToolResult {
         "actingAs": match f.mode {
             Mode::Helper => "a helper: a member of the family with an identity of its own",
             Mode::Me => "a member's own identity: what you write is written as that person",
+            Mode::Hook => "a webhook",
         },
         "connection": f.name,
         "levels": f.levels,

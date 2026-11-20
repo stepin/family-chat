@@ -17,6 +17,8 @@ const PERSON: &str = "an identity is created, moved to a device or revoked by it
 const DEVICE: &str = "notifications are for a device with a screen; an assistant waits with events_wait";
 const PACKS: &str = "sticker packs are made in the app, where pictures are converted; an assistant sends stickers";
 const CONNECTIONS: &str = "connections and their access levels are managed by a person in the app, never through MCP";
+const HOOKS: &str = "a webhook hands a group to the server's keys: the owner of the group decides that in the app; \
+                     an assistant that is in the group writes there with message_send";
 
 pub const COVERAGE: &[(&str, Via)] = &[
     ("GET /v1/hello", Via::Tools(&["whoami"])),
@@ -97,6 +99,10 @@ pub const COVERAGE: &[(&str, Via)] = &[
     ("PUT /v1/mcp/{id}", Via::No(CONNECTIONS)),
     ("DELETE /v1/mcp/{id}", Via::No(CONNECTIONS)),
     ("POST /v1/mcp/{id}/token", Via::No(CONNECTIONS)),
+    ("GET /v1/hooks", Via::No(HOOKS)),
+    ("POST /v1/hooks", Via::No(HOOKS)),
+    ("DELETE /v1/hooks/{id}", Via::No(HOOKS)),
+    ("POST /v1/hooks/{id}/token", Via::No(HOOKS)),
     ("GET /v1/check/wait", Via::No(DEVICE)),
     ("GET /v1/check/push", Via::No(DEVICE)),
     ("POST /v1/check/push", Via::No(DEVICE)),
@@ -165,7 +171,8 @@ mod tests {
         let routes = routes();
         assert!(routes.len() > 40, "the router was not read: {routes:?}");
         let listed: Vec<&str> = COVERAGE.iter().map(|(r, _)| *r).collect();
-        let endpoint = |r: &str| r.ends_with(" /mcp") || r.contains(" /mcp/files/");
+        // The doors of programs, not of the app: the MCP endpoint itself and webhook addresses.
+        let endpoint = |r: &str| r.ends_with(" /mcp") || r.contains(" /mcp/files/") || r.contains(" /hooks/{token}");
         let missing: Vec<&String> = routes
             .iter()
             .filter(|r| !endpoint(r) && !listed.contains(&r.as_str()))
