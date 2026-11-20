@@ -8,7 +8,7 @@
 *In English:* an end-to-end encrypted family chat on your own server. One Rust binary with the web app built in,
 no database, messages kept on the server for at most 90 days. The app and the server speak Russian and English. Documentation in
 English: [installation](docs/en/ADMIN.md), [family guide](docs/en/FAMILY.md), [security](docs/en/SECURITY-MODEL.md),
-[FAQ](docs/en/FAQ.md), [AI assistants (MCP)](docs/en/MCP.md).
+[FAQ](docs/en/FAQ.md), [AI assistants (MCP)](docs/en/MCP.md), [webhooks](docs/en/WEBHOOKS.md).
 
 ## Почему свой чат?
 
@@ -24,7 +24,7 @@ English: [installation](docs/en/ADMIN.md), [family guide](docs/en/FAMILY.md), [s
 
 ## Статус
 
-Сделано всё задуманное: личные чаты и группы, файлы до 200 МБ, голосовые, место, реакции, ответы, правка, удаление, пересылка, поиск, стикеры (в том числе наборы из Telegram), уведомления, несколько семей, архив переписки, подключение ИИ-помощников по MCP (удалённый MCP-сервер встроен в сам fcd, отдельного процесса не нужно). Сервер сам обновляет папку данных старой версии.
+Сделано всё задуманное: личные чаты и группы, файлы до 200 МБ, голосовые, место, реакции, ответы, правка, удаление, пересылка, поиск, стикеры (в том числе наборы из Telegram), уведомления, несколько семей, архив переписки, подключение ИИ-помощников по MCP (удалённый MCP-сервер встроен в сам fcd, отдельного процесса не нужно), вебхуки для групп (программа пишет в группу обычным запросом, как во входящих вебхуках Slack). Сервер сам обновляет папку данных старой версии.
 
 ## Как поставить?
 
@@ -33,7 +33,7 @@ English: [installation](docs/en/ADMIN.md), [family guide](docs/en/FAMILY.md), [s
 ## Быстрый старт
 
 Docker (образ `ghcr.io/stepin/fcd`; `latest` это последний выпуск, для закрепления берите тег версии, например
-`ghcr.io/stepin/fcd:1.1.0`):
+`ghcr.io/stepin/fcd:1.2.0`):
 
 ```sh
 docker run -d --name fcd --restart unless-stopped \
@@ -67,6 +67,7 @@ tar xzf fcd-<версия>-x86_64-unknown-linux-musl.tar.gz
 | Все | [Безопасность](docs/SECURITY-MODEL.md): что видит сервер и от чего шифрование не защищает |
 | Все | [Вопросы и решения](docs/FAQ.md) |
 | Все | [ИИ-помощники (MCP)](docs/MCP.md): как подключить Claude или другого помощника и что ему разрешено |
+| Все | [Вебхуки](docs/WEBHOOKS.md): как программе писать в группу (умный дом, мониторинг, скрипты) |
 | Разработчики | [Протокол](docs/PROTOCOL.md), [API сервера](docs/API.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Выпуск | [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md) |
 | Уязвимости | [SECURITY.md](SECURITY.md) |
