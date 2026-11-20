@@ -122,6 +122,7 @@ test('the owner of a group creates a webhook and a program writes into the group
 
     await memberRow(page, 'Мониторинг').getByRole('button').first().click();
     await expect(page.getByTestId('assistant-note')).toContainText('Вебхук. Он пишет в свою группу');
+    await expect(page.getByRole('button', { name: 'Написать', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Назад' }).click();
     await page.getByRole('button', { name: 'Назад' }).click();
 

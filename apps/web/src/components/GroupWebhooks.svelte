@@ -182,7 +182,7 @@
           </div>
           <div class="field">
             <label for="webhook-example">{t.webhooks.exampleLabel}</label>
-            <textarea id="webhook-example" class="input mono" readonly rows="3" data-testid="webhook-example">{example}</textarea>
+            <textarea id="webhook-example" class="input mono" readonly rows="4" data-testid="webhook-example">{example}</textarea>
           </div>
           <div class="row wrap">
             <button class="btn" type="button" onclick={() => copy(issued!.url)}>{t.webhooks.copyUrl}</button>
@@ -248,7 +248,8 @@
   aria-labelledby="webhook-dialog-title"
   onclose={() => {
     dlg = null;
-    opener?.focus();
+    // The close event may come after the new address took the focus: it keeps it.
+    if (document.activeElement?.id !== 'webhook-url-title') opener?.focus();
   }}
 >
   {#if dlg?.kind === 'create'}

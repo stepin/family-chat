@@ -18,7 +18,8 @@
   const member = $derived(app.members.find((m) => m.accountId === accountId && m.userId === userId) ?? null);
   const names = $derived(displayNames(app.members.filter((m) => !m.isMe), t.common.unknownName));
   const name = $derived(member ? (names.get(member.userId) ?? t.common.unknownName) : t.common.unknownName);
-  const canWrite = $derived(!!member && !member.isMe && !member.removed && !member.revoked);
+  // A webhook is nobody to write to: it only posts into its group.
+  const canWrite = $derived(!!member && !member.isMe && !member.removed && !member.revoked && member.assistant !== 'hook');
   let busy = $state(false);
   // "this is the same person as…", local to this device.
   let links = $state.raw<IdentityLinkView[]>([]);
