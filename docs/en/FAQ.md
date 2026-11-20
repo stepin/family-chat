@@ -114,6 +114,18 @@ The server writes the reason to its log (in English or Russian, see the language
 Stop the server, copy the whole data folder, start `fcd` in the new place with this folder. If the server address
 (domain) stays the same, relatives need to do nothing.
 
+### Sending notifications from a program into the chat
+
+Groups have webhooks for that. The owner of a group creates a webhook in the app ("Group info", "Webhooks") and gets
+an address. A program sends a text to it, and the text appears in the group:
+
+```sh
+curl -d '{"text": "The backup is done"}' https://chat.example.org/hooks/fch_…
+```
+
+The format is the same as Slack's incoming webhooks. The server keeps the webhook's key, so it can read a group that
+has a webhook: a separate group for notifications is handy. More: [Webhooks](WEBHOOKS.md).
+
 ### Can it work without HTTPS
 
 Only on the same computer, at `http://localhost:8787/`. Phones and other computers need HTTPS: without it the

@@ -764,6 +764,11 @@ hr {
   }
 }
 
+/* A long line of code scrolls inside its own box instead of widening the column. */
+.columns > * {
+  min-width: 0;
+}
+
 .columns .shots {
   justify-content: center;
 }

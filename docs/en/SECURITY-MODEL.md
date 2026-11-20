@@ -65,8 +65,8 @@ owner, and the app shows when the server's delivery list does not match it).
 
 ## AI assistants (MCP)
 
-An AI assistant can be connected to a family ([more](MCP.md)). It is the only case where the key of an identity is on
-the server, and it happens only when a person decides so.
+An AI assistant can be connected to a family ([more](MCP.md)). It is one of the two cases where the key of an identity
+is on the server (the other: [webhooks](#webhooks)), and both happen only when a person decides so.
 
 - **The server keeps the keys of connected identities** (in the data folder, in `mcp/`) and acts for them: it reads
   their chats and writes in their name. Whoever runs the server or gets a copy of the data folder can do the same.
@@ -82,7 +82,30 @@ the server, and it happens only when a person decides so.
   within those permissions.
 - Deleting a connection erases the key from the server. It does not undo what was already read. If the key of your
   own identity may have ended up in the wrong place, revoke the identity, as for a lost phone.
-- A server with MCP switched off (`mcp = false`), or with no connection at all, keeps nobody's keys.
+- A server with neither AI assistant connections nor webhooks keeps nobody's keys.
+
+## Webhooks
+
+A group can get a webhook: an address a program sends a text to, and the text appears in the group
+([more](WEBHOOKS.md)). It is the second case where the key of an identity is on the server.
+
+- A webhook is a member of the group with an identity of its own. **The server keeps its key** (in the data folder,
+  in `mcp/`): it is the server that encrypts and signs what the program sent.
+- So **the server can read a group that has a webhook**, from the moment it is added. Whoever runs the server or gets
+  a copy of the data folder can do the same. The webhook does not get the earlier messages: the app adds it "without
+  earlier messages".
+- The owner of the group decides: only they create a webhook, and the app first explains the consequences and asks
+  for confirmation. The other members see the mark "webhook" in the member list and a warning in the group's info.
+- Direct chats and groups without webhooks are not affected.
+- The server sees the text a program sends in the clear: it arrives as an ordinary request and is encrypted on the
+  server.
+- A webhook's address is a secret: whoever knows it writes into the group in the webhook's name. The group cannot be
+  read with the address. The server stores only a hash of the address, but the address may stay in a reverse proxy's
+  log.
+- Deleting a webhook erases the key from the server and removes the webhook from the family; the app of the group's
+  owner takes it out of the group and changes the group key as soon as it is online. It does not undo what was
+  already read.
+- Webhooks are switched off with the server setting `webhooks = false`.
 
 ## Other family members
 
@@ -114,6 +137,9 @@ person or by phone and marked as checked. If the key of someone you know changes
 - **Availability.** The server can be switched off and data deleted.
 - **Protection from app replacement** by the server administrator if the app is loaded from their server.
 - **Protection from malware** on the phone or computer.
+- **Secrecy of chats with an identity an AI assistant is connected to**, from the server and from whoever provides
+  the assistant (section "AI assistants (MCP)").
+- **Secrecy of a group that has a webhook**, from the server (section "Webhooks").
 - **Anonymity.** The Apple, Google and Mozilla push services learn when notifications happen and the server address
   (not content or names: the payload is encrypted for the browser). The internet provider sees that you connect to
   the server. The administrator can switch notifications off entirely; then the server contacts no push service (and no outside

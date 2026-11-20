@@ -40,7 +40,7 @@
 <li><span class="plate"><img src="{{root}}images/icon-bell.webp" alt="" width="240" height="240" loading="lazy"></span><div><strong>Notifications</strong><span>About new messages (Web Push). On iPhone only for the app on the home screen.</span></div></li>
 <li><span class="plate"><img src="{{root}}images/icon-robot.webp" alt="" width="240" height="240" loading="lazy"></span><div><strong>An AI assistant</strong><span>Claude, for example, in the family chat. It connects over the MCP protocol, and you decide what it may do.</span></div></li>
 </ul>
-<p class="also">Works on iPhone, Android and computers as a web app (PWA). One app can hold several families (servers).</p>
+<p class="also">Works on iPhone, Android and computers as a web app (PWA). One app can hold several families (servers). Programs can write into the chat too: groups have <a href="{{root}}en/webhooks/">webhooks</a>.</p>
 
 <div class="honest">
 <h3>What it does not do</h3>
@@ -70,6 +70,26 @@
 </div>
 <div class="shots">
 <!--shot:assistants|The AI assistants screen: a connection named Helper and five permissions, three of them on|A helper's permissions in the app (the interface is shown in Russian)-->
+</div>
+</div>
+</section>
+
+<section class="block" aria-labelledby="hooks">
+<div class="wrap columns">
+<div>
+<h2 id="hooks">Notifications from programs</h2>
+<p>A smart home, server monitoring or a backup script can write straight into a group of the family chat. Groups have webhooks for that: a program sends a request to an address, and the text appears in the chat. The format is the same as Slack's incoming webhooks, so programs that can write to Slack will do.</p>
+<pre tabindex="0" aria-label="Example"><code>curl -d '{"text": "The laundry is done"}' \
+  https://chat.example.org/hooks/fch_…</code></pre>
+<ul>
+<li><strong>The owner of the group creates it.</strong> In the group's info: a name, a confirmation, and the address is ready. The address is shown once.</li>
+<li><strong>It only writes.</strong> A webhook does not read the chat and does not answer. One webhook writes into one group.</li>
+<li><strong>No separate program.</strong> It is built into the server, like everything else.</li>
+</ul>
+<p>The price of the convenience: the server keeps the webhook's key, so it can read a group that has a webhook. A separate group for notifications is handy. More: <a href="{{root}}en/webhooks/">Webhooks</a>.</p>
+</div>
+<div class="shots">
+<!--shot:webhooks|The group "Home": messages about finished laundry and an open front door from the member "Smart home", Sergey's answer, and a message about a finished backup|A group a smart home writes into (the interface is shown in Russian)-->
 </div>
 </div>
 </section>

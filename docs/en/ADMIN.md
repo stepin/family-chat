@@ -70,7 +70,7 @@ fcd --data /var/lib/family-chat
 `--data` is the data folder. On first start the server creates it and writes to its log (the terminal) roughly:
 
 ```
-INFO fcd 1.1.0, папка данных /var/lib/family-chat
+INFO fcd 1.2.0, папка данных /var/lib/family-chat
 INFO слушаю 0.0.0.0:8787 (HTTP)
 INFO откройте http://192.168.1.10:8787/ (приложение)
 INFO откройте http://192.168.1.10:8787/server/ (проверка сервера)
@@ -156,6 +156,7 @@ anything.
 | `--max-file-mb` | `FCD_MAX_FILE_MB` | `max_file_mb` | `200` | size limit of one file, MB |
 | `--push` | `FCD_PUSH` | `push` | `true` | notifications; `false`: the server never contacts push services (without a Telegram token, no outside address at all) |
 | `--mcp` | `FCD_MCP` | `mcp` | `true` | connecting AI assistants over MCP ([AI assistants](#ai-assistants-mcp)); `false`: the `/mcp` address and the screen in the app are off |
+| `--webhooks` | `FCD_WEBHOOKS` | `webhooks` | `true` | webhooks: programs write into a group with a request to `/hooks/…` ([Webhooks](#webhooks)); `false`: the addresses and the section in the app are off |
 | `--trust-forwarded-for` | `FCD_TRUST_FORWARDED_FOR` | `trust_forwarded_for` | `false` | take the client address from `X-Forwarded-For` (only behind a proxy) |
 | `--lang` | `FCD_LANG` | `lang` | see below | language of the server's messages: `ru` or `en` |
 | `--tls-cert`, `--tls-key` | `FCD_TLS_CERT`, `FCD_TLS_KEY` | | | HTTPS with your own certificate files (both are needed) |
@@ -368,7 +369,7 @@ docker run -d --name fcd --restart unless-stopped \
 docker logs fcd 2>&1 | grep -E 'код администратора сервера|server admin code'
 ```
 
-`latest` is the latest release. To pin a version, use its tag, for example `ghcr.io/stepin/fcd:1.1.0` (the same
+`latest` is the latest release. To pin a version, use its tag, for example `ghcr.io/stepin/fcd:1.2.0` (the same
 versions as on the [releases page](https://github.com/stepin/family-chat/releases), without the `v`).
 
 Settings are passed as environment variables, for example `-e FCD_TRUST_FORWARDED_FOR=true` (flags after the image
@@ -562,9 +563,9 @@ token into `config.toml`, it is in the backup too.
 
 What is in the backup: the ciphertext of messages and files, members' public keys and profiles (profile names and
 photos are not encrypted), who is in which chat, the notification key `vapid.json`. Nobody can read the messages
-from it, but keep it as carefully as the folder itself. The exception: if AI assistants are connected to a family,
-the `mcp/` folder holds the keys of those identities, and their chats can be read from a backup
-([AI assistants](#ai-assistants-mcp)). If `vapid.json` is deleted, the server creates new keys and
+from it, but keep it as carefully as the folder itself. The exception: if AI assistants are connected to a family
+or its groups have webhooks, the `mcp/` folder holds the keys of those identities, and their chats can be read from
+a backup ([AI assistants](#ai-assistants-mcp), [webhooks](#webhooks)). If `vapid.json` is deleted, the server creates new keys and
 notifications stop on every device until each person enables them again.
 
 A server backup does not replace the archive on devices: the server keeps only the retention period, older history
@@ -614,6 +615,33 @@ cannot: [MCP.md](MCP.md).
   folder with the server stopped (helpers then stay in the member list; remove them in the app).
 - **Log.** The server logs which connection called which tool, without arguments or message texts; reads show up
   with `RUST_LOG=debug`.
+
+## Webhooks
+
+A webhook lets a program write into a group of the family with an ordinary request, like Slack's incoming webhooks: a
+smart home, monitoring, a backup script. Everything is built into `fcd`. How to create a webhook, what to send and
+what it cannot do: [WEBHOOKS.md](WEBHOOKS.md).
+
+```sh
+curl -d '{"text": "The backup is done"}' https://<your server>/hooks/fch_…
+```
+
+- **Who creates it.** The owner of the group, in the app: “Group info”, the “Webhooks” section. They do not have to
+  be a family administrator; an administrator can delete any webhook. There are no `fcd` commands for it.
+- **What changes for the server.** A webhook is a member of the group, and the server keeps its key (the `mcp/`
+  folder in the family's data, next to the keys of AI assistants). The server can read a group that has a webhook
+  ([security](SECURITY-MODEL.md#webhooks)).
+- **The address.** `https://<your server>/hooks/<token>`; for a family at `/f/<id>` it is
+  `https://<your server>/f/<id>/hooks/<token>`. No separate port is needed. The token in the address is a secret.
+- **Proxy.** The path `/hooks/…` is passed like the rest. The token ends up in the proxy's access log: keep the log
+  like a secret, or do not log this path. To limit wrong addresses by client address behind a proxy you need
+  `trust_forwarded_for = true`, as for codes.
+- **Limits.** A request up to 64 KB, 60 messages a minute per webhook, 10 webhooks per group, 50 per family together
+  with AI assistants.
+- **Switching them off.** `webhooks = false` in `config.toml` (or `--webhooks false`, `FCD_WEBHOOKS=false`) and a
+  restart. Webhooks stay on disk; to erase the keys, delete the webhooks in the app before switching off. The
+  setting does not depend on `mcp`.
+- **Log.** The server logs which webhook wrote into which group, without the text and without the webhook's address.
 
 ## Server check
 

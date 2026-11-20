@@ -168,3 +168,49 @@ test('screenshot of the AI assistants screen', async ({ browser }) => {
     await fcd.dispose();
   }
 });
+
+test('screenshot of a group a webhook writes into', async ({ browser }) => {
+  test.setTimeout(180_000);
+  mkdirSync(OUT, { recursive: true });
+  const fcd = new Fcd();
+  await fcd.start(FAMILY);
+  try {
+    const anna = await person(browser, { width: 390, height: 844 });
+    await setupAdmin(anna, fcd, 'Анна', FAMILY, 'f');
+    const sergey = await person(browser);
+    await joinByLink(sergey, await createInvite(anna), 'Сергей');
+
+    await home(anna);
+    await anna.getByRole('button', { name: 'Новый чат' }).click();
+    await anna.getByRole('button', { name: /Новая группа/ }).click({ timeout: 30_000 });
+    await anna.getByLabel('Название группы').fill('Дом');
+    await anna.getByRole('checkbox', { name: 'Сергей' }).check();
+    await anna.getByRole('button', { name: 'Создать группу' }).click();
+    await expect(anna.getByRole('heading', { name: 'Дом', exact: true })).toBeVisible();
+
+    await anna.getByRole('button', { name: 'Сведения о группе' }).click();
+    await anna.getByLabel('Имя вебхука').fill('Умный дом');
+    await anna.getByTestId('create-webhook').click();
+    await anna.getByTestId('create-webhook-confirm').click();
+    // The address is a secret and is never in a picture: it is read and the screen is left.
+    const url = await anna.getByTestId('webhook-url').inputValue();
+    await anna.getByRole('button', { name: 'Назад' }).click();
+    await expect(anna.getByRole('heading', { name: 'Дом', exact: true })).toBeVisible();
+
+    const post = (text: string) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    expect((await post('Стирка закончилась')).status).toBe(200);
+    expect((await post('Входная дверь открыта уже 10 минут')).status).toBe(200);
+    await openChat(sergey, 'Дом');
+    await expect(message(sergey, 'Входная дверь открыта')).toBeVisible({ timeout: 30_000 });
+    await send(sergey, 'Закрыл, спасибо');
+    await expect(message(anna, 'Закрыл, спасибо')).toBeVisible({ timeout: 30_000 });
+    expect((await post('Резервная копия фотографий готова: 1248 файлов')).status).toBe(200);
+    await expect(message(anna, 'Резервная копия фотографий готова')).toBeVisible({ timeout: 30_000 });
+
+    const cdp = await anna.context().newCDPSession(anna);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await shoot(anna, 'webhooks');
+  } finally {
+    await fcd.dispose();
+  }
+});

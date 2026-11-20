@@ -32,7 +32,8 @@ More: [security](SECURITY-MODEL.md#ai-assistants-mcp).
 A helper with its own identity is an ordinary family member. You can write to it, add it to a group, and it can
 create a group of its own. It is the safe default: it sees only what it was shown.
 
-There can be several connections, each with its own token and its own permissions. The limit is 50 per family.
+There can be several connections, each with its own token and its own permissions. The limit is 50 per family,
+together with [webhooks](WEBHOOKS.md).
 
 ## Connecting
 
@@ -156,6 +157,8 @@ makes sure a new feature of the app gets either a tool or a reason.
 - **Create, move or revoke an identity, or see the 24 words.** A person does that in the app: the words never pass
   through a model.
 - **Manage connections and permissions.** Only in the app.
+- **Create webhooks.** A [webhook](WEBHOOKS.md) opens a group to the server: the owner of the group decides that in
+  the app. An assistant that is in a group writes into it itself.
 - **Read what the server does not have.** The assistant sees the chats within the retention period
   (`retention_days`); it has no archive on a device.
 - **Read other people's chats.** Only the chats of its own identity. In a group it was added to "without earlier
@@ -168,7 +171,8 @@ makes sure a new feature of the app gets either a tool or a reason.
 
 MCP is on by default. To switch it off: `--mcp false`, `FCD_MCP=false` or `mcp = false` in `config.toml`, then
 restart. `/mcp` and the screen in the app then say that connecting is switched off; existing connections stay on
-disk and work again when it is switched back on. While there is no connection, the server keeps nobody's keys.
+disk and work again when it is switched back on. While there are neither connections nor [webhooks](WEBHOOKS.md),
+the server keeps nobody's keys.
 
 Behind a reverse proxy:
 

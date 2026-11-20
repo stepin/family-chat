@@ -165,5 +165,9 @@ and new history show as one conversation.
 - **An AI assistant** can be a member of the family or help one of your relatives write. The profile of such a member
   carries a note: the family's server and the assistant itself can read your chat with them. You can connect an
   assistant to yourself under "Settings", "AI assistants"; the app first explains what that means.
+- **A webhook** is a member of a group that a program writes as: a smart home saying that the laundry is done, for
+  example. It is marked "webhook" in the member list. The family's server can read a group that has a webhook, and
+  the group's info says so. The owner of the group creates a webhook: "Group info", "Webhooks"
+  ([more](WEBHOOKS.md)).
 
 How the protection works and what it does not promise: [Security](SECURITY-MODEL.md).
