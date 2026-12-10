@@ -15,8 +15,9 @@ In order:
 2. Notifications are enabled in the app itself: “Settings”, “Notifications”. It also shows whether they are blocked
    in the phone or browser settings, and how to fix that.
 3. Do Not Disturb or a Focus mode on the phone hides notifications: check that it is off or allows Family Chat.
-4. One device gets notifications from one family only. With several families, “Settings”, “Notifications” shows
-   which one; you can pick another there.
+4. Notifications come from every family of one server, but from families on different servers only from one.
+   With families on different servers, “Settings”, “Notifications” shows which one; you can pick another there. If
+   notifications were turned off in one family, turn them on in it separately: each family turns them off by itself.
 5. The administrator has not switched notifications off on the server (`push = false`). Then the app says that
    notifications are off on the family server.
 6. The server needs internet access to the Apple, Google and Mozilla push services. If an iPhone gets nothing at
